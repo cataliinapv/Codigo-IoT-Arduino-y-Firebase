@@ -1,0 +1,11 @@
+#pragma once
+
+const char* WIFI_SSID = "YOUR_WIFI_SSID";
+const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
+
+const char* FIREBASE_URL = "YOUR_FIREBASE_DATABASE_URL";
+const char* FIREBASE_API_KEY = "YOUR_FIREBASE_API_KEY";
+const char* DEVICE_EMAIL = "YOUR_DEVICE_EMAIL";
+const char* DEVICE_PASS = "YOUR_DEVICE_PASSWORD";
+
+const char* ROOT_CA_FIREBASE = "";

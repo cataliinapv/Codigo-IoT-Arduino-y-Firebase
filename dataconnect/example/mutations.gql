@@ -1,0 +1,89 @@
+mutation CreateUser($role: String!, $authType: String!, $email: String!, $displayName: String!) @auth(level: PUBLIC) {
+  user_insert(data: {
+    role: $role
+    authType: $authType
+    email: $email
+    displayName: $displayName
+  })
+}
+
+mutation UpdateUser($id: UUID!, $role: String, $displayName: String) @auth(level: PUBLIC) {
+  user_update(id: $id, data: {
+    role: $role
+    displayName: $displayName
+  })
+}
+
+mutation CreateAlarm($status: String!, $macAddress: String!, $name: String!, $lastSync: Timestamp!) @auth(level: PUBLIC) {
+  alarm_insert(data: {
+    status: $status
+    macAddress: $macAddress
+    name: $name
+    lastSync: $lastSync
+  })
+}
+
+mutation UpdateAlarmStatus($id: UUID!, $status: String!, $lastSync: Timestamp!) @auth(level: PUBLIC) {
+  alarm_update(id: $id, data: {
+    status: $status
+    lastSync: $lastSync
+  })
+}
+
+mutation CreateAlarmConfig($alarmId: UUID!, $sensitivityLevel: Int!, $soundMode: String!) @auth(level: PUBLIC) {
+  alarmConfig_insert(data: {
+    alarmId: $alarmId
+    sensitivityLevel: $sensitivityLevel
+    soundMode: $soundMode
+  })
+}
+
+mutation UpdateAlarmConfig($id: UUID!, $sensitivityLevel: Int!, $soundMode: String!) @auth(level: PUBLIC) {
+  alarmConfig_update(id: $id, data: {
+    sensitivityLevel: $sensitivityLevel
+    soundMode: $soundMode
+  })
+}
+
+mutation CreateInventoryItem(
+  $itemName: String!
+  $ownerId: UUID!
+  $quantity: Int!
+  $description: String!
+  $location: String!
+) @auth(level: PUBLIC) {
+  inventoryItem_insert(data: {
+    itemName: $itemName
+    ownerId: $ownerId
+    quantity: $quantity
+    description: $description
+    location: $location
+  })
+}
+
+mutation UpdateInventoryQuantity($id: UUID!, $quantity: Int!) @auth(level: PUBLIC) {
+  inventoryItem_update(id: $id, data: {
+    quantity: $quantity
+  })
+}
+
+mutation DeleteInventoryItem($id: UUID!) @auth(level: PUBLIC) {
+  inventoryItem_delete(id: $id)
+}
+
+mutation CreateSecurityLogUser($eventType: String!, $alarmId: UUID!, $userId: UUID!, $timestamp: Timestamp!) @auth(level: PUBLIC) {
+  securityLog_insert(data: {
+    eventType: $eventType
+    alarmId: $alarmId
+    userId: $userId
+    timestamp: $timestamp
+  })
+}
+
+mutation CreateSecurityLogSystem($eventType: String!, $alarmId: UUID!, $timestamp: Timestamp!) @auth(level: PUBLIC) {
+  securityLog_insert(data: {
+    eventType: $eventType
+    alarmId: $alarmId
+    timestamp: $timestamp
+  })
+}

@@ -1,0 +1,36 @@
+type User @table {
+  role: String! # Ej: "admin", "user", "guest"
+  authType: String! # Ej: "google", "anonymous"
+  email: String
+  displayName: String
+}
+
+type Alarm @table {
+  status: String! # Ej: "active", "inactive", "triggered"
+  macAddress: String!
+  name: String
+  lastSync: Timestamp
+}
+
+type InventoryItem @table {
+  itemName: String!
+  quantity: Int!
+  description: String
+  location: String
+  # Solo los usuarios registrados (no guest) tienen acceso a inventario
+  owner: User! 
+}
+
+type SecurityLog @table {
+  eventType: String!
+  timestamp: Timestamp!
+  alarm: Alarm!
+  # Opcional: Solo si el usuario está registrado se vincula al log
+  user: User 
+}
+
+type AlarmConfig @table {
+  sensitivityLevel: Int!
+  soundMode: String!
+  alarm: Alarm!
+}

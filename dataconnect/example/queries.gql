@@ -1,0 +1,80 @@
+query ListUsers @auth(level: PUBLIC) {
+  users {
+    id
+    role
+    authType
+    email
+    displayName
+  }
+}
+
+query GetUserByEmail($email: String!) @auth(level: PUBLIC) {
+  users(where: { email: { eq: $email } }) {
+    id
+    role
+    authType
+    email
+    displayName
+  }
+}
+
+query ListAlarms @auth(level: PUBLIC) {
+  alarms {
+    id
+    status
+    macAddress
+    name
+    lastSync
+  }
+}
+
+query GetAlarmByMac($macAddress: String!) @auth(level: PUBLIC) {
+  alarms(where: { macAddress: { eq: $macAddress } }) {
+    id
+    status
+    macAddress
+    name
+    lastSync
+  }
+}
+
+query ListInventoryItems @auth(level: PUBLIC) {
+  inventoryItems {
+    id
+    itemName
+    quantity
+    description
+    location
+    owner {
+      id
+      email
+      displayName
+    }
+  }
+}
+
+query ListSecurityLogs @auth(level: PUBLIC) {
+  securityLogs(orderBy: [{ timestamp: DESC }], limit: 50) {
+    id
+    eventType
+    timestamp
+    alarm {
+      id
+      name
+      macAddress
+    }
+    user {
+      id
+      email
+    }
+  }
+}
+
+query GetAlarmConfigs($alarmId: UUID!) @auth(level: PUBLIC) {
+  alarmConfigs(where: { alarmId: { eq: $alarmId } }) {
+    id
+    alarmId
+    sensitivityLevel
+    soundMode
+  }
+}

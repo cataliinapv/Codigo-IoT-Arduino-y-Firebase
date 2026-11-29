@@ -1,0 +1,2020 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VigiBodega — Central de Seguridad</title>
+
+  <!-- Firebase SDK (Compat para funcionar en un solo archivo HTML) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+  <style>
+    /* ==========================================================
+       1. VARIABLES DE TEMA (CLARO TIPO VIGIBODEGA Y TEMA OSCURO)
+       ========================================================== */
+    :root {
+      /* Tema Claro por defecto (estilo VigiBodega) */
+      --bg-app: #eef2f6;
+      --bg-surface: #ffffff;
+      --bg-card: #ffffff;
+      --bg-inset: #f8fafc;
+      --border-color: #dbe3ec;
+      --divider-color: #e2e8f0;
+
+      --text-main: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+
+      --brand-blue: #0077c2;
+      --brand-blue-dark: #005b96;
+      --track-mint: #bbf7d0;
+      --color-armar: #10b981;
+      --color-desarmar: #475569;
+      --color-silenciar: #dc2626;
+      --color-warn: #f59e0b;
+
+      --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --font-main: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    body.dark-theme {
+      --bg-app: #0b1120;
+      --bg-surface: #111827;
+      --bg-card: #162032;
+      --bg-inset: #0b1120;
+      --border-color: #26354d;
+      --divider-color: #1f2d42;
+
+      --text-main: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --brand-blue: #0ea5e9;
+      --brand-blue-dark: #0284c7;
+      --track-mint: #1e3a3a;
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-main);
+      min-height: 100vh;
+      line-height: 1.45;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================
+       2. PANTALLA DE CARGA (SPLASH SCREEN)
+       ========================================================== */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(160deg, #005b96 0%, #0b1120 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #splash-screen.fade-out {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .splash-logo {
+      width: 84px;
+      height: 84px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      margin-bottom: 16px;
+      animation: radar-pulse 1.5s infinite ease-in-out;
+    }
+
+    @keyframes radar-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    .splash-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .splash-sub {
+      font-size: 0.88rem;
+      opacity: 0.85;
+      margin-bottom: 22px;
+    }
+
+    .splash-bar {
+      width: 210px;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .splash-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: #34d399;
+      animation: load-progress 1.3s forwards ease-out;
+    }
+
+    @keyframes load-progress {
+      to { width: 100%; }
+    }
+
+    /* ==========================================================
+       3. PANTALLA DE INICIO DE SESIÓN POR GOOGLE
+       ========================================================== */
+    #login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 22px;
+      padding: 32px 26px;
+      text-align: center;
+      box-shadow: var(--shadow-card);
+    }
+
+    .login-badge {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 16px;
+      border-radius: 20px;
+      background: rgba(0, 119, 194, 0.12);
+      color: var(--brand-blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+    }
+
+    .login-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .login-desc {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    .btn-google {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background-color: var(--brand-blue);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-pill);
+      padding: 13px 18px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .btn-google:hover {
+      background-color: var(--brand-blue-dark);
+    }
+
+    .btn-google:active {
+      transform: scale(0.98);
+    }
+
+    .btn-demo {
+      width: 100%;
+      margin-top: 12px;
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-pill);
+      padding: 11px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-demo:hover {
+      background: rgba(0, 119, 194, 0.06);
+    }
+
+    .login-msg {
+      margin-top: 14px;
+      font-size: 0.8rem;
+      color: #d97706;
+      min-height: 18px;
+    }
+
+    /* ==========================================================
+       4. CABECERA VIGIBODEGA Y NAV-BAR DE MÓDULOS
+       ========================================================== */
+    #main-screen {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px 16px 48px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 6px 4px 14px;
+    }
+
+    .brand-block h1 {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: var(--brand-blue-dark);
+      line-height: 1.2;
+    }
+
+    body.dark-theme .brand-block h1 {
+      color: var(--brand-blue);
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--color-warn);
+    }
+
+    .dot.online {
+      background: var(--color-armar);
+      box-shadow: 0 0 8px var(--color-armar);
+    }
+
+    .btn-top-login {
+      background-color: var(--brand-blue-dark);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Nav-Bar */
+    .nav-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      padding: 6px;
+      border-radius: 16px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-card);
+      position: sticky;
+      top: 8px;
+      z-index: 40;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 9px 4px;
+      border-radius: 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.18s ease;
+    }
+
+    @media (min-width: 680px) {
+      .nav-btn {
+        flex-direction: row;
+        justify-content: center;
+        gap: 7px;
+        font-size: 0.86rem;
+        padding: 10px 12px;
+      }
+    }
+
+    .nav-btn:hover {
+      color: var(--text-main);
+      background: rgba(0, 119, 194, 0.08);
+    }
+
+    .nav-btn.active {
+      background-color: var(--brand-blue);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 119, 194, 0.3);
+    }
+
+    /* ==========================================================
+       5. MÓDULO ALARMA (DISEÑO RENOVADO)
+       ========================================================== */
+    .module-panel {
+      animation: fade-in 0.2s ease;
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Panel Central de Estado Armado/Alarma */
+    .alarm-hero {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 22px;
+      padding: 22px 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      transition: border-color 0.25s ease;
+    }
+
+    .alarm-hero.st-ARMADO { border-color: var(--color-armar); }
+    .alarm-hero.st-ALARMA {
+      border: 2px solid var(--color-silenciar);
+      animation: hero-alert 0.9s infinite;
+    }
+
+    @keyframes hero-alert {
+      50% { box-shadow: 0 0 24px rgba(220, 38, 38, 0.45); }
+    }
+
+    .shield-ring {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      margin-bottom: 12px;
+      background: rgba(100, 116, 139, 0.14);
+      border: 3px solid #64748b;
+      transition: all 0.25s ease;
+    }
+
+    .st-ARMADO .shield-ring {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: var(--color-armar);
+    }
+
+    .st-CALIBRANDO .shield-ring {
+      background: rgba(0, 119, 194, 0.14);
+      border-color: var(--brand-blue);
+    }
+
+    .st-ALARMA .shield-ring {
+      background: rgba(220, 38, 38, 0.18);
+      border-color: var(--color-silenciar);
+    }
+
+    .hero-state-tag {
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      padding: 3px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-inset);
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .st-ARMADO .hero-state-tag { background: rgba(16, 185, 129, 0.15); color: #059669; }
+    .st-ALARMA .hero-state-tag { background: rgba(220, 38, 38, 0.16); color: #dc2626; }
+
+    .hero-title {
+      font-size: 1.3rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .hero-sub {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      max-width: 480px;
+    }
+
+    /* Botonera Segmentada de Control */
+    .alarm-controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 540px;
+    }
+
+    .ctrl-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 13px 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .ctrl-btn:hover { filter: brightness(1.07); }
+    .ctrl-btn:active { transform: scale(0.97); }
+    .ctrl-btn span.ico { font-size: 1.2rem; }
+
+    .c-armar { background-color: var(--color-armar); }
+    .c-desarmar { background-color: var(--color-desarmar); }
+    .c-silenciar { background-color: var(--color-silenciar); }
+
+    /* Tarjetas de Sensores y Sub-módulos */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 720px) {
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-card);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-weight: 800;
+      font-size: 0.98rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .badge-ok { background: rgba(16, 185, 129, 0.16); color: #059669; }
+    .badge-warn { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+    .badge-err { background: rgba(220, 38, 38, 0.16); color: #dc2626; }
+    body.dark-theme .badge-ok { color: #34d399; }
+    body.dark-theme .badge-warn { color: #fbbf24; }
+    body.dark-theme .badge-err { color: #f87171; }
+
+    /* Caja destacada de estado sensor */
+    .sensor-live-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .sensor-live-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .sensor-live-val {
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .data-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      font-size: 0.85rem;
+      border-bottom: 1px solid var(--divider-color);
+      gap: 10px;
+    }
+
+    .data-row:last-child { border-bottom: none; }
+    .data-label { color: var(--text-secondary); }
+    .data-value { font-weight: 700; text-align: right; }
+
+    .text-danger { color: #dc2626; }
+    .text-success { color: #059669; }
+    .text-accent { color: var(--brand-blue); }
+    .text-muted { color: var(--text-muted); font-weight: 500; }
+    body.dark-theme .text-danger { color: #f87171; }
+    body.dark-theme .text-success { color: #34d399; }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-color);
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 8px 0 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--brand-blue), var(--color-armar));
+      transition: width 0.2s ease;
+    }
+
+    /* ==========================================================
+       6. MÓDULO CONFIGURACIÓN VIGIBODEGA (ESTILO CAPTURA)
+       ========================================================== */
+    .config-dialog-card {
+      max-width: 440px;
+      margin: 0 auto;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 26px;
+      padding: 24px 22px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.12);
+    }
+
+    .config-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .config-header-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .config-gear {
+      color: var(--brand-blue);
+      font-size: 1.35rem;
+    }
+
+    .config-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 1.3rem;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 50%;
+    }
+
+    .config-close-btn:hover {
+      background: rgba(100, 116, 139, 0.12);
+    }
+
+    .cfg-section-label {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    /* Radio options de sonido */
+    .sound-options {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .sound-option {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--text-main);
+      user-select: none;
+    }
+
+    .sound-option input[type="radio"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border: 2px solid #64748b;
+      border-radius: 50%;
+      display: grid;
+      place-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.15s ease;
+    }
+
+    .sound-option input[type="radio"]::before {
+      content: "";
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      transform: scale(0);
+      background-color: var(--brand-blue);
+      transition: transform 0.15s ease;
+    }
+
+    .sound-option input[type="radio"]:checked {
+      border-color: var(--brand-blue);
+    }
+
+    .sound-option input[type="radio"]:checked::before {
+      transform: scale(1);
+    }
+
+    .speaker-ico {
+      font-size: 1.05rem;
+      opacity: 0.85;
+    }
+
+    /* Filas con Switch Toggle estilo Material */
+    .cfg-toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .cfg-toggle-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .cfg-toggle-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 52px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #e2e8f0;
+      border: 2px solid #94a3b8;
+      border-radius: 999px;
+      transition: 0.25s;
+    }
+
+    .switch-slider::before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #64748b;
+      border-radius: 50%;
+      transition: 0.25s;
+    }
+
+    .switch input:checked + .switch-slider {
+      background-color: var(--brand-blue);
+      border-color: var(--brand-blue);
+    }
+
+    .switch input:checked + .switch-slider::before {
+      transform: translateX(22px);
+      background-color: #ffffff;
+      height: 20px;
+      width: 20px;
+      bottom: 3px;
+    }
+
+    /* Slider Material 3 estilo captura */
+    .cfg-slider-block {
+      margin-bottom: 22px;
+    }
+
+    .m3-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        var(--brand-blue) 0%,
+        var(--brand-blue) var(--val, 80%),
+        var(--track-mint) var(--val, 80%),
+        var(--track-mint) 100%
+      );
+      outline: none;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .m3-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 6px;
+      height: 34px;
+      border-radius: 4px;
+      background: var(--brand-blue);
+      box-shadow: 0 0 0 3px var(--bg-card);
+      cursor: pointer;
+    }
+
+    .m3-slider::-moz-range-thumb {
+      width: 6px;
+      height: 34px;
+      border-radius: 4px;
+      border: 2px solid var(--bg-card);
+      background: var(--brand-blue);
+      cursor: pointer;
+    }
+
+    /* Botones redondeados de Configuración */
+    .btn-danger-outline {
+      width: 100%;
+      background: transparent;
+      border: 1.5px solid var(--border-color);
+      color: #dc2626;
+      border-radius: var(--radius-pill);
+      padding: 13px 16px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-danger-outline:hover {
+      background: rgba(220, 38, 38, 0.06);
+    }
+
+    .btn-save-pill {
+      width: 100%;
+      background-color: var(--brand-blue);
+      border: none;
+      color: #ffffff;
+      border-radius: var(--radius-pill);
+      padding: 14px 18px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-save-pill:hover {
+      background-color: var(--brand-blue-dark);
+    }
+
+    .btn-save-pill:active {
+      transform: scale(0.98);
+    }
+
+    .cfg-advanced-details {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--divider-color);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .cfg-advanced-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    /* ==========================================================
+       7. BOTONES GENERALES, FORMULARIOS, TABLAS E HISTORIAL
+       ========================================================== */
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn:hover { filter: brightness(1.07); }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background-color: var(--brand-blue); }
+    .btn-silenciar { background-color: var(--color-silenciar); }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .form-input {
+      width: 100%;
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text-main);
+      font-size: 0.86rem;
+      font-family: var(--font-main);
+      margin-bottom: 8px;
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: var(--brand-blue);
+    }
+
+    .bodega-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin-top: 8px;
+    }
+
+    .bodega-table th {
+      text-align: left;
+      color: var(--text-muted);
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+    }
+
+    .bodega-table td {
+      padding: 9px 6px;
+      border-bottom: 1px solid var(--divider-color);
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .filter-chip {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-chip.active {
+      background: var(--brand-blue);
+      border-color: var(--brand-blue);
+      color: #ffffff;
+    }
+
+    .logs-list {
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--divider-color);
+      font-size: 0.84rem;
+    }
+
+    .log-item:last-child { border-bottom: none; }
+    .log-time { font-family: var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+    .log-cat { font-weight: 700; min-width: 72px; }
+    .cat-ALARMA { color: #dc2626; }
+    .cat-SENSOR { color: #d97706; }
+    .cat-SISTEMA { color: var(--brand-blue); }
+    body.dark-theme .cat-ALARMA { color: #f87171; }
+    body.dark-theme .cat-SENSOR { color: #fbbf24; }
+
+    .profile-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .avatar-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--brand-blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #ffffff;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==========================================================
+       1. PANTALLA DE CARGA
+       ========================================================== -->
+  <div id="splash-screen">
+    <div class="splash-logo">🛡️</div>
+    <div class="splash-title">VigiBodega</div>
+    <div class="splash-sub">Iniciando monitoreo de sensores en la nube...</div>
+    <div class="splash-bar">
+      <div class="splash-bar-fill"></div>
+    </div>
+  </div>
+
+  <!-- ==========================================================
+       2. PANTALLA DE INICIO DE SESIÓN POR GOOGLE
+       ========================================================== -->
+  <section id="login-screen" class="hidden">
+    <div class="login-card">
+      <div class="login-badge">🛡️</div>
+      <h1 class="login-title">Bienvenido a VigiBodega</h1>
+      <p class="login-desc">Inicia sesión con Google para gestionar la alarma, bodega e historial en tiempo real.</p>
+
+      <button class="btn-google" onclick="iniciarSesionGoogle()">
+        <svg width="20" height="20" viewBox="0 0 48 48">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        <span>Iniciar Sesión con Google</span>
+      </button>
+
+      <button class="btn-demo" onclick="iniciarModoExplorador()">
+        Entrar en Modo Explorador • Sin Sesión
+      </button>
+
+      <div id="login-msg" class="login-msg"></div>
+    </div>
+  </section>
+
+  <!-- ==========================================================
+       3. PANTALLA PRINCIPAL ÚNICA CON NAV-BAR
+       ========================================================== -->
+  <main id="main-screen" class="hidden">
+
+    <!-- Cabecera estilo VigiBodega -->
+    <header class="topbar">
+      <div class="brand-block">
+        <h1>VigiBodega</h1>
+        <div id="session-subtitle" class="brand-sub">Modo Explorador • Sin Sesión</div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="status-pill">
+          <span id="conn-dot" class="dot"></span>
+          <span id="conn-text">Conectando</span>
+          <strong id="uptime">00:00:00</strong>
+        </div>
+        <button id="btn-top-auth" class="btn-top-login" onclick="volverALogin()">Iniciar Sesión</button>
+      </div>
+    </header>
+
+    <!-- NAV-BAR DE MÓDULOS -->
+    <nav class="nav-bar" aria-label="Navegación principal">
+      <button class="nav-btn active" data-tab="mod-alarma" onclick="cambiarModulo('mod-alarma', this)">
+        <span>🚨</span><span>Alarma</span>
+      </button>
+      <button class="nav-btn" data-tab="mod-historial" onclick="cambiarModulo('mod-historial', this)">
+        <span>🔔</span><span>Historial</span>
+      </button>
+      <button class="nav-btn" data-tab="mod-bodega" onclick="cambiarModulo('mod-bodega', this)">
+        <span>📦</span><span>Bodega</span>
+      </button>
+      <button class="nav-btn" data-tab="mod-config" onclick="cambiarModulo('mod-config', this)">
+        <span>⚙️</span><span>Configuración</span>
+      </button>
+      <button class="nav-btn" data-tab="mod-cuenta" onclick="cambiarModulo('mod-cuenta', this)">
+        <span>👤</span><span>Cuenta</span>
+      </button>
+    </nav>
+
+    <!-- ========================================================
+         MÓDULO 1: ALARMA (REDISEÑADO)
+         ======================================================== -->
+    <section id="mod-alarma" class="module-panel">
+
+      <!-- Tarjeta Principal de Estado (Escudo + Controles) -->
+      <div id="alarm-hero" class="alarm-hero">
+        <div id="hero-shield" class="shield-ring">🛡️</div>
+        <span id="hero-tag" class="hero-state-tag">SIN CONEXIÓN</span>
+        <h2 id="hero-title" class="hero-title">Conectando con Central...</h2>
+        <p id="hero-sub" class="hero-sub">Sincronizando telemetría con Firebase Realtime Database.</p>
+
+        <div class="alarm-controls">
+          <button class="ctrl-btn c-armar" onclick="enviarComando('armar')">
+            <span class="ico">🔒</span>
+            <span>Armar</span>
+          </button>
+          <button class="ctrl-btn c-desarmar" onclick="enviarComando('desarmar')">
+            <span class="ico">🔓</span>
+            <span>Desarmar</span>
+          </button>
+          <button class="ctrl-btn c-silenciar" onclick="enviarComando('silenciar')">
+            <span class="ico">🔕</span>
+            <span>Silenciar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tarjetas de Sensores: Sensor Movimiento y Sensor de Sonido -->
+      <div class="grid-2">
+        <!-- Sensor Movimiento -->
+        <article class="card">
+          <div class="card-header">
+            <span class="card-title">📡 Sensor Movimiento</span>
+            <span id="pir-badge" class="badge badge-ok">Operativo</span>
+          </div>
+
+          <div class="sensor-live-box">
+            <div>
+              <div class="sensor-live-label">Estado PIR (Pin D6)</div>
+              <div id="pir-estado" class="sensor-live-val text-success">En reposo</div>
+            </div>
+            <div style="text-align: right;">
+              <div class="sensor-live-label">Señal</div>
+              <div id="pir-pin" class="sensor-live-val" style="font-family: var(--font-mono);">LOW</div>
+            </div>
+          </div>
+
+          <div class="data-row">
+            <span class="data-label">Duración estado actual:</span>
+            <span id="pir-seg" class="data-value">0 s</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">Pulsos detectados:</span>
+            <span id="pir-cnt" class="data-value">0</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">Diagnóstico:</span>
+            <span id="pir-diag" class="data-value text-muted">Estable</span>
+          </div>
+        </article>
+
+        <!-- Sensor de Sonido -->
+        <article class="card">
+          <div class="card-header">
+            <span class="card-title">🎙️ Sensor de Sonido</span>
+            <span id="son-badge" class="badge badge-ok">Operativo</span>
+          </div>
+
+          <div class="sensor-live-box">
+            <div>
+              <div class="sensor-live-label">Pico de Ruido (Delta)</div>
+              <div id="son-delta" class="sensor-live-val text-accent">+0</div>
+            </div>
+            <div style="text-align: right;">
+              <div class="sensor-live-label">Lectura A0 / Base</div>
+              <div id="son-a0" class="sensor-live-val" style="font-family: var(--font-mono);">0 / 0</div>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div id="son-bar" class="progress-fill"></div>
+          </div>
+
+          <div class="data-row">
+            <span class="data-label">Disparo digital (D1):</span>
+            <span id="son-pin" class="data-value">LOW (Normal)</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">Eventos acústicos:</span>
+            <span id="son-cnt" class="data-value">0</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">Diagnóstico:</span>
+            <span id="son-diag" class="data-value text-muted">Normal</span>
+          </div>
+        </article>
+      </div>
+
+      <!-- Sub-módulos: Sensibilidad y Test -->
+      <div class="grid-2">
+        <!-- Sensibilidad -->
+        <article class="card">
+          <div class="card-header">
+            <span class="card-title">🎚️ Sensibilidad</span>
+            <span id="alarma-sens-badge" class="badge badge-ok">80% (Umbral 62)</span>
+          </div>
+          <p class="text-muted" style="font-size: 0.83rem; margin-bottom: 6px;">
+            Control directo de sensibilidad acústica en la placa Arduino:
+          </p>
+          <input
+            id="alarma-sens-slider"
+            class="m3-slider"
+            type="range"
+            min="10"
+            max="100"
+            value="80"
+            oninput="sincronizarSensibilidadUI(this.value)"
+            onchange="aplicarSensibilidadArduino(this.value)"
+          />
+          <div class="data-row" style="margin-top: 8px;">
+            <span class="data-label">Nivel configurado:</span>
+            <span id="alarma-sens-text" class="data-value text-accent">80%</span>
+          </div>
+        </article>
+
+        <!-- Test -->
+        <article class="card">
+          <div class="card-header">
+            <span class="card-title">🧪 Test</span>
+            <span class="badge badge-ok">Verificación</span>
+          </div>
+          <p class="text-muted" style="font-size: 0.83rem; margin-bottom: 12px;">
+            Ejecuta una prueba física en el zumbador o escucha el tono elegido en Configuración:
+          </p>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button class="btn btn-primary" onclick="enviarComando('test')">🔊 Sirena Arduino</button>
+            <button class="btn btn-outline" onclick="probarAlertaLocal()">🔔 Probar Tono App</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         MÓDULO 2: NOTIFICACIONES: HISTORIAL
+         ======================================================== -->
+    <section id="mod-historial" class="module-panel hidden">
+      <article class="card">
+        <div class="card-header">
+          <span class="card-title">🔔 Notificaciones: Historial</span>
+          <button class="btn btn-outline" style="padding: 5px 11px; font-size: 0.78rem;" onclick="activarNotificacionesWeb()">
+            Permitir Push Web
+          </button>
+        </div>
+
+        <div class="filter-bar">
+          <button class="filter-chip active" onclick="filtrarLogs('TODOS', this)">Todos</button>
+          <button class="filter-chip" onclick="filtrarLogs('ALARMA', this)">🚨 Intrusiones</button>
+          <button class="filter-chip" onclick="filtrarLogs('SENSOR', this)">📡 Sensores</button>
+          <button class="filter-chip" onclick="filtrarLogs('SISTEMA', this)">⚙️ Sistema</button>
+        </div>
+
+        <div id="logs-list" class="logs-list">
+          <div class="text-muted" style="font-size: 0.85rem;">Sin eventos registrados todavía.</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ========================================================
+         MÓDULO 3: BODEGA
+         ======================================================== -->
+    <section id="mod-bodega" class="module-panel hidden">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <span class="card-title">📦 Seguridad de Bodega</span>
+            <span id="bodega-sec-badge" class="badge badge-ok">Vigilada</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">Recinto:</span>
+            <span class="data-value">Bodega Principal</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">Estado perímetro:</span>
+            <span id="bodega-perimetro" class="data-value text-success">Protegido</span>
+          </div>
+          <div class="data-row">
+            <span class="data-label">Última lectura:</span>
+            <span id="bodega-sync" class="data-value text-muted">--:--:--</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <span class="card-title">➕ Agregar Activo a Bodega</span>
+          </div>
+          <input id="bod-nombre" class="form-input" type="text" placeholder="Nombre del artículo o equipo" />
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <input id="bod-cant" class="form-input" type="number" min="1" value="1" placeholder="Cantidad" style="margin-bottom: 0;" />
+            <button class="btn btn-primary" onclick="agregarItemBodega()">Registrar</button>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <span class="card-title">📋 Inventario Resguardado</span>
+          <span id="bodega-total" class="text-muted" style="font-size: 0.8rem;">0 ítems</span>
+        </div>
+        <table class="bodega-table">
+          <thead>
+            <tr>
+              <th>Artículo</th>
+              <th>Cantidad</th>
+              <th>Estado</th>
+              <th style="text-align: right;">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="bodega-tbody">
+            <tr><td colspan="4" class="text-muted">Sin artículos registrados.</td></tr>
+          </tbody>
+        </table>
+      </article>
+    </section>
+
+    <!-- ========================================================
+         MÓDULO 4: CONFIGURACIÓN VIGIBODEGA (ESTILO IMAGEN)
+         ======================================================== -->
+    <section id="mod-config" class="module-panel hidden">
+      <div class="config-dialog-card">
+        <div class="config-header">
+          <div class="config-header-title">
+            <span class="config-gear">⚙️</span>
+            <span>Configuración VigiBodega</span>
+          </div>
+          <button class="config-close-btn" title="Cerrar" onclick="cerrarConfiguracion()">✕</button>
+        </div>
+
+        <!-- Selección de sonido de alerta -->
+        <span class="cfg-section-label">Sonido de Alerta de Notificación:</span>
+        <div class="sound-options">
+          <label class="sound-option">
+            <input type="radio" name="alert-sound" value="sirena" checked onchange="previsualizarSonido(this.value)" />
+            <span class="speaker-ico">🔊</span>
+            <span>Sirena de Alarma Intrusión</span>
+          </label>
+
+          <label class="sound-option">
+            <input type="radio" name="alert-sound" value="chime" onchange="previsualizarSonido(this.value)" />
+            <span class="speaker-ico">🔊</span>
+            <span>Tono Chime Suave</span>
+          </label>
+
+          <label class="sound-option">
+            <input type="radio" name="alert-sound" value="clasica" onchange="previsualizarSonido(this.value)" />
+            <span class="speaker-ico">🔊</span>
+            <span>Alarma Clásica Bodega</span>
+          </label>
+
+          <label class="sound-option">
+            <input type="radio" name="alert-sound" value="silencioso" onchange="previsualizarSonido(this.value)" />
+            <span class="speaker-ico">🔊</span>
+            <span>Silencioso</span>
+          </label>
+        </div>
+
+        <!-- Switch Notificaciones de Intrusión -->
+        <div class="cfg-toggle-row">
+          <div>
+            <div class="cfg-toggle-title">Notificaciones de Intrusión</div>
+            <div class="cfg-toggle-desc">Recibe avisos cuando se detecte sonido/movimiento</div>
+          </div>
+          <label class="switch">
+            <input id="cfg-notif-switch" type="checkbox" checked />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <!-- Slider Sensibilidad de Sensores Arduino -->
+        <div class="cfg-slider-block">
+          <div class="cfg-toggle-title">
+            Sensibilidad de Sensores Arduino: <span id="cfg-sens-label">80%</span>
+          </div>
+          <input
+            id="cfg-sens-slider"
+            class="m3-slider"
+            type="range"
+            min="10"
+            max="100"
+            value="80"
+            oninput="sincronizarSensibilidadUI(this.value)"
+          />
+        </div>
+
+        <!-- Switch Tema Oscuro -->
+        <div class="cfg-toggle-row">
+          <div class="cfg-toggle-title">Tema Oscuro</div>
+          <label class="switch">
+            <input id="cfg-dark-switch" type="checkbox" onchange="alternarTemaOscuro(this.checked)" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <!-- Botón Borrar Todos los Datos -->
+        <button class="btn-danger-outline" onclick="borrarTodosLosDatos()">
+          <span>🗑️</span>
+          <span>Borrar Todos los Datos de la App</span>
+        </button>
+
+        <!-- Botón Guardar Configuración -->
+        <button class="btn-save-pill" onclick="guardarConfiguracion()">
+          Guardar Configuración
+        </button>
+
+        <!-- Parámetro técnico opcional: URL de Firebase -->
+        <details class="cfg-advanced-details">
+          <summary>Conexión Firebase Realtime Database</summary>
+          <input
+            id="cfg-firebase-url"
+            class="form-input"
+            type="url"
+            placeholder="https://tu-proyecto-default-rtdb.firebaseio.com"
+          />
+        </details>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         MÓDULO 5: CUENTA USUARIO
+         ======================================================== -->
+    <section id="mod-cuenta" class="module-panel hidden">
+      <article class="card" style="max-width: 520px; margin: 0 auto;">
+        <div class="profile-header">
+          <img id="user-photo" class="avatar-circle hidden" alt="Foto perfil" />
+          <div id="user-initials" class="avatar-circle">V</div>
+          <div>
+            <h2 id="user-name" style="font-size: 1.15rem; font-weight: 800;">Modo Explorador</h2>
+            <p id="user-email" class="text-muted" style="font-size: 0.86rem;">Sin sesión iniciada</p>
+          </div>
+        </div>
+
+        <div class="data-row">
+          <span class="data-label">Estado de acceso:</span>
+          <span id="user-provider" class="data-value text-accent">Modo Explorador</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Identificador (UID):</span>
+          <span id="user-uid" class="data-value text-muted" style="font-family: var(--font-mono); font-size: 0.78rem;">---</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Permisos:</span>
+          <span class="data-value text-success">Control Total Bodega y Alarma</span>
+        </div>
+
+        <button class="btn btn-silenciar" style="width: 100%; margin-top: 18px;" onclick="cerrarSesion()">
+          🚪 Cerrar Sesión / Cambiar Cuenta
+        </button>
+      </article>
+    </section>
+
+  </main>
+
+  <script>
+    // ==========================================================
+    // 1. CONFIGURACIÓN DE FIREBASE (PEGA AQUÍ TUS DATOS)
+    // ==========================================================
+    const DEFAULT_FIREBASE_URL = "https://TU-PROYECTO-default-rtdb.firebaseio.com";
+
+    // Pega aquí los datos de "Configuración del proyecto > Tus apps > Web" en Firebase Console
+    const firebaseConfig = {
+      apiKey: "TU_API_KEY",
+      authDomain: "TU-PROYECTO.firebaseapp.com",
+      databaseURL: DEFAULT_FIREBASE_URL,
+      projectId: "TU-PROYECTO",
+      appId: "TU_APP_ID"
+    };
+
+    let auth = null;
+    try {
+      if (firebaseConfig.apiKey !== "TU_API_KEY") {
+        firebase.initializeApp(firebaseConfig);
+        auth = firebase.auth();
+      }
+    } catch (e) {
+      console.warn("Firebase Auth pendiente de configurar:", e);
+    }
+
+    // ==========================================================
+    // 2. ESTADO Y PREFERENCIAS GUARDADAS
+    // ==========================================================
+    let firebaseUrl = localStorage.getItem("vb_firebase_url") || DEFAULT_FIREBASE_URL;
+    let selectedSound = localStorage.getItem("vb_sound") || "sirena";
+    let notifEnabled = localStorage.getItem("vb_notif") !== "false";
+    let sensitivityPct = parseInt(localStorage.getItem("vb_sens_pct") || "80", 10);
+    let darkTheme = localStorage.getItem("vb_dark_theme") === "true";
+
+    let pollTimer = null;
+    let alarmaNotificada = false;
+    let filtroLogActual = "TODOS";
+    let logsCache = [];
+    let inventarioBodega = JSON.parse(localStorage.getItem("vb_bodega_items") || "[]");
+
+    // ==========================================================
+    // 3. INICIALIZACIÓN Y PANTALLA DE CARGA
+    // ==========================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      cargarPreferenciasEnUI();
+      renderizarBodega();
+
+      setTimeout(() => {
+        const splash = document.getElementById("splash-screen");
+        splash.classList.add("fade-out");
+        setTimeout(() => splash.classList.add("hidden"), 450);
+
+        if (auth) {
+          auth.onAuthStateChanged((user) => {
+            if (user) {
+              mostrarAppPrincipal({
+                nombre: user.displayName || "Usuario Google",
+                email: user.email || "",
+                foto: user.photoURL || "",
+                uid: user.uid,
+                proveedor: "Google Auth",
+                autenticado: true
+              });
+            } else {
+              document.getElementById("login-screen").classList.remove("hidden");
+            }
+          });
+        } else {
+          document.getElementById("login-screen").classList.remove("hidden");
+        }
+      }, 1350);
+    });
+
+    function cargarPreferenciasEnUI() {
+      document.getElementById("cfg-firebase-url").value = firebaseUrl;
+      document.getElementById("cfg-notif-switch").checked = notifEnabled;
+      document.getElementById("cfg-dark-switch").checked = darkTheme;
+      alternarTemaOscuro(darkTheme);
+
+      const radio = document.querySelector(`input[name="alert-sound"][value="${selectedSound}"]`);
+      if (radio) radio.checked = true;
+
+      sincronizarSensibilidadUI(sensitivityPct);
+    }
+
+    // ==========================================================
+    // 4. AUTENTICACIÓN GOOGLE / MODO EXPLORADOR
+    // ==========================================================
+    async function iniciarSesionGoogle() {
+      const msg = document.getElementById("login-msg");
+      if (!auth) {
+        msg.textContent = "Configura 'firebaseConfig' en el código para Google Sign-In o entra en Modo Explorador.";
+        return;
+      }
+      try {
+        msg.textContent = "Conectando con Google...";
+        const provider = new firebase.auth.GoogleAuthProvider();
+        const result = await auth.signInWithPopup(provider);
+        const user = result.user;
+        mostrarAppPrincipal({
+          nombre: user.displayName || "Usuario Google",
+          email: user.email || "",
+          foto: user.photoURL || "",
+          uid: user.uid,
+          proveedor: "Google Auth",
+          autenticado: true
+        });
+      } catch (err) {
+        msg.textContent = "Error Google Auth (" + err.code + "). Puedes entrar en Modo Explorador.";
+      }
+    }
+
+    function iniciarModoExplorador() {
+      mostrarAppPrincipal({
+        nombre: "Modo Explorador",
+        email: "Sin sesión iniciada",
+        foto: "",
+        uid: "EXPLORADOR-LOCAL",
+        proveedor: "Modo Explorador • Sin Sesión",
+        autenticado: false
+      });
+    }
+
+    function mostrarAppPrincipal(perfil) {
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("main-screen").classList.remove("hidden");
+
+      document.getElementById("session-subtitle").textContent = perfil.autenticado
+        ? `Sesión activa • ${perfil.nombre}`
+        : "Modo Explorador • Sin Sesión";
+
+      const btnTop = document.getElementById("btn-top-auth");
+      btnTop.textContent = perfil.autenticado ? "Mi Cuenta" : "Iniciar Sesión";
+      btnTop.onclick = perfil.autenticado
+        ? () => cambiarModulo("mod-cuenta", document.querySelector('[data-tab="mod-cuenta"]'))
+        : () => volverALogin();
+
+      document.getElementById("user-name").textContent = perfil.nombre;
+      document.getElementById("user-email").textContent = perfil.email;
+      document.getElementById("user-uid").textContent = perfil.uid;
+      document.getElementById("user-provider").textContent = perfil.proveedor;
+
+      const img = document.getElementById("user-photo");
+      const initials = document.getElementById("user-initials");
+      if (perfil.foto) {
+        img.src = perfil.foto;
+        img.classList.remove("hidden");
+        initials.classList.add("hidden");
+      } else {
+        initials.textContent = perfil.nombre.charAt(0).toUpperCase();
+        img.classList.add("hidden");
+        initials.classList.remove("hidden");
+      }
+
+      iniciarMonitoreo();
+    }
+
+    function volverALogin() {
+      if (pollTimer) clearInterval(pollTimer);
+      document.getElementById("main-screen").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+      document.getElementById("login-msg").textContent = "";
+    }
+
+    async function cerrarSesion() {
+      if (auth && auth.currentUser) {
+        await auth.signOut();
+      }
+      volverALogin();
+    }
+
+    // ==========================================================
+    // 5. NAVEGACIÓN ENTRE MÓDULOS
+    // ==========================================================
+    function cambiarModulo(idModulo, btnElement) {
+      document.querySelectorAll(".module-panel").forEach((p) => p.classList.add("hidden"));
+      document.getElementById(idModulo).classList.remove("hidden");
+
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+      if (btnElement) btnElement.classList.add("active");
+    }
+
+    function cerrarConfiguracion() {
+      const btnAlarma = document.querySelector('[data-tab="mod-alarma"]');
+      cambiarModulo("mod-alarma", btnAlarma);
+    }
+
+    // ==========================================================
+    // 6. LÓGICA DE CONFIGURACIÓN VIGIBODEGA Y SONIDOS
+    // ==========================================================
+    function porcentajeAUmbralArduino(pct) {
+      // 100% sensibilidad -> umbral delta 15 | 10% sensibilidad -> umbral delta 230
+      return Math.round(250 - (pct / 100) * 235);
+    }
+
+    function sincronizarSensibilidadUI(pctVal) {
+      const pct = Math.max(10, Math.min(100, parseInt(pctVal, 10) || 80));
+      sensitivityPct = pct;
+      const umbral = porcentajeAUmbralArduino(pct);
+
+      const cfgSlider = document.getElementById("cfg-sens-slider");
+      const alarmaSlider = document.getElementById("alarma-sens-slider");
+      cfgSlider.value = pct;
+      alarmaSlider.value = pct;
+      cfgSlider.style.setProperty("--val", pct + "%");
+      alarmaSlider.style.setProperty("--val", pct + "%");
+
+      document.getElementById("cfg-sens-label").textContent = pct + "%";
+      document.getElementById("alarma-sens-text").textContent = pct + "%";
+      document.getElementById("alarma-sens-badge").textContent = `${pct}% (Umbral ${umbral})`;
+    }
+
+    async function aplicarSensibilidadArduino(pctVal) {
+      sincronizarSensibilidadUI(pctVal);
+      localStorage.setItem("vb_sens_pct", String(sensitivityPct));
+      const umbral = porcentajeAUmbralArduino(sensitivityPct);
+      await enviarComando("umbral", umbral);
+    }
+
+    function alternarTemaOscuro(activo) {
+      darkTheme = activo;
+      if (activo) {
+        document.body.classList.add("dark-theme");
+      } else {
+        document.body.classList.remove("dark-theme");
+      }
+    }
+
+    async function guardarConfiguracion() {
+      const radioSel = document.querySelector('input[name="alert-sound"]:checked');
+      selectedSound = radioSel ? radioSel.value : "sirena";
+      notifEnabled = document.getElementById("cfg-notif-switch").checked;
+      darkTheme = document.getElementById("cfg-dark-switch").checked;
+      const nuevaUrl = document.getElementById("cfg-firebase-url").value.trim().replace(/\/$/, "");
+
+      if (nuevaUrl) {
+        firebaseUrl = nuevaUrl;
+        localStorage.setItem("vb_firebase_url", firebaseUrl);
+      }
+
+      localStorage.setItem("vb_sound", selectedSound);
+      localStorage.setItem("vb_notif", String(notifEnabled));
+      localStorage.setItem("vb_sens_pct", String(sensitivityPct));
+      localStorage.setItem("vb_dark_theme", String(darkTheme));
+
+      if (notifEnabled && "Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+
+      await aplicarSensibilidadArduino(sensitivityPct);
+      iniciarMonitoreo();
+      cerrarConfiguracion();
+    }
+
+    function borrarTodosLosDatos() {
+      if (!confirm("¿Seguro que deseas borrar todos los datos locales de VigiBodega (inventario, preferencias y ajustes)?")) {
+        return;
+      }
+      localStorage.removeItem("vb_sound");
+      localStorage.removeItem("vb_notif");
+      localStorage.removeItem("vb_sens_pct");
+      localStorage.removeItem("vb_dark_theme");
+      localStorage.removeItem("vb_bodega_items");
+
+      selectedSound = "sirena";
+      notifEnabled = true;
+      sensitivityPct = 80;
+      darkTheme = false;
+      inventarioBodega = [];
+
+      cargarPreferenciasEnUI();
+      renderizarBodega();
+      alert("Todos los datos locales han sido restablecidos.");
+    }
+
+    function previsualizarSonido(tipo) {
+      if (tipo === "silencioso") return;
+      reproducirTonoSeleccionado(tipo);
+    }
+
+    function reproducirTonoSeleccionado(tipo = selectedSound) {
+      if (tipo === "silencioso") return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        const ahora = ctx.currentTime;
+        if (tipo === "sirena") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(780, ahora);
+          osc.frequency.linearRampToValueAtTime(1280, ahora + 0.22);
+          osc.frequency.linearRampToValueAtTime(780, ahora + 0.44);
+          gain.gain.setValueAtTime(0.09, ahora);
+          osc.start(ahora);
+          osc.stop(ahora + 0.46);
+        } else if (tipo === "chime") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(523.25, ahora);      // Do5
+          osc.frequency.setValueAtTime(659.25, ahora + 0.16); // Mi5
+          gain.gain.setValueAtTime(0.11, ahora);
+          gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.45);
+          osc.start(ahora);
+          osc.stop(ahora + 0.46);
+        } else {
+          // Alarma Clásica Bodega
+          osc.type = "square";
+          osc.frequency.setValueAtTime(580, ahora);
+          gain.gain.setValueAtTime(0.08, ahora);
+          gain.gain.setValueAtTime(0.0, ahora + 0.12);
+          gain.gain.setValueAtTime(0.08, ahora + 0.18);
+          osc.start(ahora);
+          osc.stop(ahora + 0.34);
+        }
+      } catch (_) { }
+    }
+
+    // ==========================================================
+    // 7. CONEXIÓN FIREBASE Y ACTUALIZACIÓN EN TIEMPO REAL
+    // ==========================================================
+    function iniciarMonitoreo() {
+      if (pollTimer) clearInterval(pollTimer);
+      consultarFirebase();
+      pollTimer = setInterval(consultarFirebase, 800);
+    }
+
+    async function enviarComando(accion, valor = 0) {
+      try {
+        await fetch(`${firebaseUrl}/alarma/cmd.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ a: accion, v: valor, ts: Date.now() })
+        });
+      } catch (err) {
+        console.error("Error enviando comando:", err);
+      }
+    }
+
+    async function consultarFirebase() {
+      try {
+        const res = await fetch(`${firebaseUrl}/alarma/status.json?_=${Date.now()}`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!data) throw new Error("Esperando placa ESP8266...");
+        renderizarEstado(data);
+      } catch (err) {
+        document.getElementById("conn-dot").classList.remove("online");
+        document.getElementById("conn-text").textContent = "Sin red";
+        const hero = document.getElementById("alarm-hero");
+        hero.className = "alarm-hero";
+        document.getElementById("hero-shield").textContent = "⚠️";
+        document.getElementById("hero-tag").textContent = "DESCONECTADO";
+        document.getElementById("hero-title").textContent = "Sin conexión con Firebase";
+        document.getElementById("hero-sub").textContent = "Detalle: " + err.message;
+      }
+    }
+
+    function renderizarEstado(data) {
+      document.getElementById("conn-dot").classList.add("online");
+      document.getElementById("conn-text").textContent = "En línea";
+      document.getElementById("uptime").textContent = data.uptime || "00:00:00";
+      document.getElementById("bodega-sync").textContent = new Date().toLocaleTimeString();
+
+      const hero = document.getElementById("alarm-hero");
+      const shield = document.getElementById("hero-shield");
+      const tag = document.getElementById("hero-tag");
+      const title = document.getElementById("hero-title");
+      const sub = document.getElementById("hero-sub");
+
+      const bodBadge = document.getElementById("bodega-sec-badge");
+      const bodPerim = document.getElementById("bodega-perimetro");
+
+      hero.className = "alarm-hero st-" + (data.estado || "DESARMADO");
+
+      if (data.estado === "CALIBRANDO") {
+        shield.textContent = "⏳";
+        tag.textContent = `CALIBRANDO (${data.calRestante || 0}s)`;
+        title.textContent = "Estabilizando Sensores";
+        sub.textContent = "Ajustando ruido base y PIR. Pulsa Armar para iniciar de inmediato.";
+        bodBadge.textContent = "Calibrando";
+        bodBadge.className = "badge badge-warn";
+      } else if (data.estado === "DESARMADO") {
+        shield.textContent = "🔓";
+        tag.textContent = "DESARMADO";
+        title.textContent = "Modo Prueba (Sirena Apagada)";
+        sub.textContent = "Los sensores miden en vivo sin disparar la sirena.";
+        bodBadge.textContent = "Acceso Libre";
+        bodBadge.className = "badge badge-warn";
+        bodPerim.textContent = "Sistema desarmado";
+        bodPerim.className = "data-value text-muted";
+      } else if (data.estado === "ALARMA") {
+        shield.textContent = "🚨";
+        tag.textContent = "¡INTRUSIÓN DETECTADA!";
+        title.textContent = "ALARMA ACTIVADA";
+        sub.textContent = "Motivo: " + (data.causa || "Sensor disparado");
+        bodBadge.textContent = "¡ALERTA!";
+        bodBadge.className = "badge badge-err";
+        bodPerim.textContent = "INTRUSIÓN: " + (data.causa || "Movimiento/Ruido");
+        bodPerim.className = "data-value text-danger";
+      } else {
+        shield.textContent = "🛡️";
+        tag.textContent = "ARMADO Y VIGILANDO";
+        title.textContent = "Perímetro Protegido";
+        sub.textContent = "Vigilancia activa en tiempo real desde la nube.";
+        bodBadge.textContent = "Protegida";
+        bodBadge.className = "badge badge-ok";
+        bodPerim.textContent = "Sin novedad (Armada)";
+        bodPerim.className = "data-value text-success";
+      }
+
+      if (data.estado === "ALARMA") {
+        if (!alarmaNotificada && notifEnabled) {
+          alarmaNotificada = true;
+          notificarAlarmaWeb(data.causa || "Intrusión detectada");
+          reproducirTonoSeleccionado(selectedSound);
+        }
+      } else {
+        alarmaNotificada = false;
+      }
+
+      // Sensor Movimiento
+      if (data.pir) {
+        document.getElementById("pir-pin").textContent = data.pir.high ? "HIGH (3.3V)" : "LOW (0V)";
+        const pirEst = document.getElementById("pir-estado");
+        pirEst.textContent = data.pir.high ? "MOVIMIENTO DETECTADO" : "En reposo";
+        pirEst.className = "sensor-live-val " + (data.pir.high ? "text-danger" : "text-success");
+        document.getElementById("pir-seg").textContent = (data.pir.seg || 0) + " s";
+        document.getElementById("pir-cnt").textContent = data.pir.cnt || 0;
+        document.getElementById("pir-diag").textContent = data.pir.diag || "Estable";
+
+        const pirBadge = document.getElementById("pir-badge");
+        pirBadge.textContent = data.pir.ok ? "Operativo" : "Revisar";
+        pirBadge.className = "badge " + (data.pir.ok ? "badge-ok" : "badge-warn");
+      }
+
+      // Sensor de Sonido
+      if (data.son) {
+        document.getElementById("son-pin").textContent = data.son.high ? "HIGH (Disparo)" : "LOW (Normal)";
+        document.getElementById("son-a0").textContent = `${data.son.a0 || 0} / ${data.son.base || 0}`;
+        const delta = data.son.delta || 0;
+        document.getElementById("son-delta").textContent = "+" + delta;
+        document.getElementById("son-bar").style.width = Math.min(100, Math.round((delta / 300) * 100)) + "%";
+        document.getElementById("son-cnt").textContent = data.son.cnt || 0;
+        document.getElementById("son-diag").textContent = data.son.diag || "Normal";
+
+        const sonBadge = document.getElementById("son-badge");
+        sonBadge.textContent = data.son.ok ? "Operativo" : "Revisar";
+        sonBadge.className = "badge " + (data.son.ok ? "badge-ok" : "badge-warn");
+      }
+
+      // Historial
+      logsCache = data.logs || [];
+      renderizarLogs();
+    }
+
+    // ==========================================================
+    // 8. HISTORIAL, BODEGA Y ALERTAS WEB
+    // ==========================================================
+    function filtrarLogs(categoria, btn) {
+      filtroLogActual = categoria;
+      document.querySelectorAll(".filter-chip").forEach((c) => c.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      renderizarLogs();
+    }
+
+    function renderizarLogs() {
+      const box = document.getElementById("logs-list");
+      const filtrados = filtroLogActual === "TODOS"
+        ? logsCache
+        : logsCache.filter((item) => item.c === filtroLogActual);
+
+      if (filtrados.length === 0) {
+        box.innerHTML = `<div class="text-muted" style="font-size: 0.85rem;">Sin registros para este filtro.</div>`;
+        return;
+      }
+
+      box.innerHTML = filtrados.map((item) => `
+        <div class="log-item">
+          <span class="log-time">${item.t}</span>
+          <span class="log-cat cat-${item.c}">${item.c}</span>
+          <span>${item.m}</span>
+        </div>
+      `).join("");
+    }
+
+    function agregarItemBodega() {
+      const nombreInput = document.getElementById("bod-nombre");
+      const cantInput = document.getElementById("bod-cant");
+      const nombre = nombreInput.value.trim();
+      const cant = parseInt(cantInput.value, 10) || 1;
+      if (!nombre) return;
+
+      inventarioBodega.unshift({ id: Date.now(), nombre, cant });
+      localStorage.setItem("vb_bodega_items", JSON.stringify(inventarioBodega));
+      nombreInput.value = "";
+      cantInput.value = 1;
+      renderizarBodega();
+    }
+
+    function eliminarItemBodega(id) {
+      inventarioBodega = inventarioBodega.filter((i) => i.id !== id);
+      localStorage.setItem("vb_bodega_items", JSON.stringify(inventarioBodega));
+      renderizarBodega();
+    }
+
+    function renderizarBodega() {
+      const tbody = document.getElementById("bodega-tbody");
+      document.getElementById("bodega-total").textContent = `${inventarioBodega.length} ítems`;
+
+      if (inventarioBodega.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-muted">Sin artículos registrados.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = inventarioBodega.map((item) => `
+        <tr>
+          <td><strong>${item.nombre}</strong></td>
+          <td>${item.cant} un.</td>
+          <td><span class="badge badge-ok">Resguardado</span></td>
+          <td style="text-align: right;">
+            <button class="btn btn-outline" style="padding: 4px 10px; font-size: 0.75rem;" onclick="eliminarItemBodega(${item.id})">Quitar</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function activarNotificacionesWeb() {
+      if (!("Notification" in window)) {
+        alert("Este navegador no soporta notificaciones emergentes.");
+        return;
+      }
+      Notification.requestPermission();
+    }
+
+    function notificarAlarmaWeb(causa) {
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("🚨 ¡ALARMA VigiBodega!", { body: "Intrusión detectada: " + causa });
+      }
+    }
+
+    function probarAlertaLocal() {
+      reproducirTonoSeleccionado(selectedSound);
+      notificarAlarmaWeb("Prueba manual de tono (" + selectedSound + ")");
+    }
+  </script>
+</body>
+</html>
